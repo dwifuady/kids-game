@@ -60,6 +60,9 @@ export class RobloxReadingEngine {
   private lastTimestamp = 0;
   private elapsedTime = 0;
   private paused = false;
+  private contextLost = false;
+  private readonly isTouchDevice: boolean;
+  private readonly sunLight: THREE.DirectionalLight;
 
   constructor(
     container: HTMLElement,
@@ -73,13 +76,20 @@ export class RobloxReadingEngine {
     this.input = input;
     this.callbacks = callbacks;
     this.avatarConfig = { ...initialAvatar };
+    this.isTouchDevice =
+      typeof window !== 'undefined' &&
+      (window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0);
 
-    // Renderer
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    // Tablet & mobile friendly WebGL renderer (prevents Mali/Huawei GPU VRAM OOM crashes!)
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: !this.isTouchDevice || window.devicePixelRatio < 2,
+      powerPreference: this.isTouchDevice ? 'default' : 'high-performance',
+    });
+    const maxDpr = this.isTouchDevice ? 1.5 : 2;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
     this.renderer.setSize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight);
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = this.isTouchDevice ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
     container.appendChild(this.renderer.domElement);
@@ -101,18 +111,19 @@ export class RobloxReadingEngine {
     const hemiLight = new THREE.HemisphereLight('#FFFFFF', '#9AE6B4', 1.15);
     this.scene.add(hemiLight);
 
-    const sunLight = new THREE.DirectionalLight('#FFFBE6', 1.35);
-    sunLight.position.set(18, 32, 16);
-    sunLight.castShadow = true;
-    sunLight.shadow.mapSize.set(1024, 1024);
-    sunLight.shadow.camera.near = 2;
-    sunLight.shadow.camera.far = 140;
+    this.sunLight = new THREE.DirectionalLight('#FFFBE6', 1.35);
+    this.sunLight.position.set(18, 32, 16);
+    this.sunLight.castShadow = true;
+    const shadowSize = this.isTouchDevice ? 512 : 1024;
+    this.sunLight.shadow.mapSize.set(shadowSize, shadowSize);
+    this.sunLight.shadow.camera.near = 2;
+    this.sunLight.shadow.camera.far = 140;
     const d = 38;
-    sunLight.shadow.camera.left = -d;
-    sunLight.shadow.camera.right = d;
-    sunLight.shadow.camera.top = d;
-    sunLight.shadow.camera.bottom = -d;
-    this.scene.add(sunLight);
+    this.sunLight.shadow.camera.left = -d;
+    this.sunLight.shadow.camera.right = d;
+    this.sunLight.shadow.camera.top = d;
+    this.sunLight.shadow.camera.bottom = -d;
+    this.scene.add(this.sunLight);
 
     // Avatar + Pet + Particles
     this.avatar = new BlockyAvatar(initialAvatar);
@@ -121,6 +132,9 @@ export class RobloxReadingEngine {
     this.scene.add(this.particles.group);
 
     window.addEventListener('resize', this.handleResize);
+    document.addEventListener('visibilitychange', this.handleVisibilityChange);
+    this.renderer.domElement.addEventListener('webglcontextlost', this.handleContextLost);
+    this.renderer.domElement.addEventListener('webglcontextrestored', this.handleContextRestored);
   }
 
   public getCanvasElement(): HTMLCanvasElement {
@@ -141,16 +155,20 @@ export class RobloxReadingEngine {
 
     if (this.obby) {
       this.scene.remove(this.obby.group);
+      this.obby.dispose();
       this.obby = null;
     }
     if (this.rocketGame) {
       this.scene.remove(this.rocketGame.group);
+      this.rocketGame.dispose();
       this.rocketGame = null;
     }
     if (this.planeGame) {
       this.scene.remove(this.planeGame.group);
+      this.planeGame.dispose();
       this.planeGame = null;
     }
+    this.particles.clear();
 
     this.scene.background = new THREE.Color(world.skyTop);
     this.scene.fog =
@@ -163,6 +181,9 @@ export class RobloxReadingEngine {
     const isObby = world.mode === 'obby';
     this.avatar.group.visible = isObby;
     this.avatar.petGroup.visible = isObby;
+    // Skip shadow-map pass in Rocket & Plane sky modes (saves GPU VRAM & frame time on tablets)
+    this.sunLight.castShadow = isObby;
+    this.renderer.shadowMap.enabled = isObby;
 
     if (world.mode === 'rocket') {
       this.rocketGame = new RocketMiniGame(world, letterCase, this.sound, this.particles, this.callbacks);
@@ -196,17 +217,12 @@ export class RobloxReadingEngine {
     const firstStep = world.steps[0] ?? null;
     this.callbacks.onStepChanged(0, firstStep, 0, world.steps.length);
 
-    // Preload this world's neural Indonesian voiceover clips for instant playback
-    const worldClipIds: string[] = [getWorldIntroClipId(world.id), getWorldVictoryClipId(world.id)];
-    for (const s of world.steps) {
-      worldClipIds.push(getStepPromptClipId(s.id), getStepSuccessClipId(s.id), getStepRetryClipId(s.id));
-      for (const opt of s.options) {
-        if (!opt.isCorrect) {
-          worldClipIds.push(getWrongTileClipId(opt.label));
-        }
-      }
+    // Gently preload only intro + first 2 steps so tablets don't hit simultaneous decode memory spikes
+    const initialClipIds: string[] = [getWorldIntroClipId(world.id)];
+    for (const s of world.steps.slice(0, 2)) {
+      initialClipIds.push(getStepPromptClipId(s.id), getStepSuccessClipId(s.id));
     }
-    this.sound.preloadClips(worldClipIds);
+    this.sound.preloadClips(initialClipIds);
 
     if (speakIntro && firstStep) {
       this.lastSpokenStep = 0;
@@ -306,6 +322,8 @@ export class RobloxReadingEngine {
     this.lastTimestamp = performance.now();
     const tick = (now: number) => {
       this.animFrameId = requestAnimationFrame(tick);
+      if (this.contextLost || document.hidden) return;
+
       const dt = Math.min(0.05, (now - this.lastTimestamp) / 1000);
       this.lastTimestamp = now;
       this.elapsedTime += dt;
@@ -330,12 +348,39 @@ export class RobloxReadingEngine {
   public dispose(): void {
     cancelAnimationFrame(this.animFrameId);
     window.removeEventListener('resize', this.handleResize);
+    document.removeEventListener('visibilitychange', this.handleVisibilityChange);
+    this.renderer.domElement.removeEventListener('webglcontextlost', this.handleContextLost);
+    this.renderer.domElement.removeEventListener('webglcontextrestored', this.handleContextRestored);
+    this.obby?.dispose();
+    this.rocketGame?.dispose();
+    this.planeGame?.dispose();
+    this.particles.dispose();
     this.renderer.dispose();
   }
+
+  private handleVisibilityChange = (): void => {
+    if (document.hidden) {
+      this.sound.stopVoice();
+    } else {
+      this.lastTimestamp = performance.now();
+    }
+  };
+
+  private handleContextLost = (e: Event): void => {
+    e.preventDefault();
+    this.contextLost = true;
+  };
+
+  private handleContextRestored = (): void => {
+    this.contextLost = false;
+    this.lastTimestamp = performance.now();
+  };
 
   private handleResize = (): void => {
     const w = this.container.clientWidth || window.innerWidth;
     const h = this.container.clientHeight || window.innerHeight;
+    const maxDpr = this.isTouchDevice ? 1.5 : 2;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);

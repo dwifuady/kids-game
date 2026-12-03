@@ -4,6 +4,7 @@ export class SoundEngine {
   private indonesianVoice: SpeechSynthesisVoice | null = null;
 
   private readonly bufferCache = new Map<string, Promise<AudioBuffer | null>>();
+  private readonly maxCachedBuffers = 32;
   private currentVoiceSource: AudioBufferSourceNode | null = null;
   private playToken = 0;
 
@@ -91,7 +92,12 @@ export class SoundEngine {
 
   private loadClipBuffer(clipId: string): Promise<AudioBuffer | null> {
     const existing = this.bufferCache.get(clipId);
-    if (existing) return existing;
+    if (existing) {
+      // Refresh LRU insertion order
+      this.bufferCache.delete(clipId);
+      this.bufferCache.set(clipId, existing);
+      return existing;
+    }
 
     const ctx = this.ensureContext();
     if (!ctx) return Promise.resolve(null);
@@ -108,6 +114,10 @@ export class SoundEngine {
       });
 
     this.bufferCache.set(clipId, promise);
+    while (this.bufferCache.size > this.maxCachedBuffers) {
+      const oldestKey = this.bufferCache.keys().next().value;
+      if (oldestKey) this.bufferCache.delete(oldestKey);
+    }
     return promise;
   }
 
@@ -180,6 +190,12 @@ export class SoundEngine {
       source.onended = () => {
         if (this.currentVoiceSource === source) {
           this.currentVoiceSource = null;
+        }
+        try {
+          source.disconnect();
+          gain.disconnect();
+        } catch {
+          // Already disconnected
         }
         resolve();
       };

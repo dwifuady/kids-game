@@ -11,6 +11,7 @@ import type { InputState } from '../controls/inputManager';
 import { formatLabel } from '../curriculum/readingData';
 import type { AvatarConfig, LetterCase, ReadingStep, ReadingWorld, TileOption } from '../types';
 import type { EngineCallbacks } from './gameEngine';
+import { clearAndDisposeGroup, disposeObject3D } from './dispose';
 import { ParticleSystem } from './particles';
 import { createAvatarFaceTexture, createGateBadgeTexture, createStudTexture } from './textures';
 
@@ -232,6 +233,10 @@ export class PlaneMiniGame {
 
   public updateAvatarConfig(config: AvatarConfig): void {
     this.avatarConfig = { ...config };
+    const prevMats = this.pilotHeadMesh.material;
+    if (Array.isArray(prevMats)) {
+      new Set(prevMats).forEach((m) => m.dispose());
+    }
     const skinMat = new THREE.MeshStandardMaterial({ color: config.skinColor, roughness: 0.45 });
     const faceTex = createAvatarFaceTexture(config.skinColor);
     this.pilotHeadMesh.material = [
@@ -245,14 +250,15 @@ export class PlaneMiniGame {
   }
 
   private clearCurrentGates(): void {
-    while (this.gatesGroup.children.length > 0) {
-      this.gatesGroup.remove(this.gatesGroup.children[0]);
-    }
-    while (this.starsGroup.children.length > 0) {
-      this.starsGroup.remove(this.starsGroup.children[0]);
-    }
+    clearAndDisposeGroup(this.gatesGroup);
+    clearAndDisposeGroup(this.starsGroup);
     this.gates = [];
     this.stars = [];
+  }
+
+  public dispose(): void {
+    this.clearCurrentGates();
+    disposeObject3D(this.group);
   }
 
   private spawnSkyGateRow(stepIndex: number, zPos: number): void {
@@ -402,7 +408,6 @@ export class PlaneMiniGame {
     this.letterCase = nextCase;
     for (const g of this.gates) {
       const mats = g.signMesh.material as THREE.MeshStandardMaterial[];
-      const oldMap = mats[4].map;
       mats[4].map = createGateBadgeTexture(
         formatLabel(g.option.label, this.letterCase),
         g.option.color,
@@ -410,7 +415,6 @@ export class PlaneMiniGame {
         g.state,
       );
       mats[4].needsUpdate = true;
-      oldMap?.dispose();
     }
   }
 
@@ -610,7 +614,6 @@ export class PlaneMiniGame {
 
   private refreshGateTexture(g: SkyGate): void {
     const mats = g.signMesh.material as THREE.MeshStandardMaterial[];
-    const oldMap = mats[4].map;
     mats[4].map = createGateBadgeTexture(
       formatLabel(g.option.label, this.letterCase),
       g.option.color,
@@ -618,6 +621,5 @@ export class PlaneMiniGame {
       g.state,
     );
     mats[4].needsUpdate = true;
-    oldMap?.dispose();
   }
 }

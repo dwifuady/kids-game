@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { formatLabel } from '../curriculum/readingData';
 import type { LetterCase, ReadingStep, ReadingWorld, TileOption } from '../types';
+import { disposeObject3D } from './dispose';
 import {
   createCheckpointSignTexture,
   createCheckpointTexture,
@@ -693,23 +694,23 @@ export class ObbyWorld {
     }
     for (const sign of this.signs) {
       const mats = sign.boardMesh.material as THREE.MeshStandardMaterial[];
-      const oldMap = mats[4].map;
       mats[4].map = createCheckpointSignTexture(sign.step.emoji, this.getSignSubtitle(sign.step), sign.accentColor);
       mats[4].needsUpdate = true;
-      oldMap?.dispose();
     }
   }
 
   private refreshTileTexture(tile: ChoiceTileEntry): void {
     const mats = tile.mesh.material as THREE.MeshStandardMaterial[];
-    const oldMap = mats[2].map;
     mats[2].map = createLetterTileTexture(
       formatLabel(tile.option.label, this.letterCase),
       tile.option.color,
       tile.state,
     );
     mats[2].needsUpdate = true;
-    oldMap?.dispose();
+  }
+
+  public dispose(): void {
+    disposeObject3D(this.group);
   }
 
   public getCheckpointSpawn(stepIndex: number): THREE.Vector3 {

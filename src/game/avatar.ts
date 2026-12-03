@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { AvatarConfig, HatStyle } from '../types';
+import { clearAndDisposeGroup } from './dispose';
 import { createAvatarFaceTexture } from './textures';
 
 export class BlockyAvatar {
@@ -154,6 +155,21 @@ export class BlockyAvatar {
   public updateConfig(next: AvatarConfig): void {
     this.config = { ...next };
 
+    // Dispose previous materials cleanly to avoid leaks when customizing repeatedly
+    const oldMats = new Set<THREE.Material>();
+    for (const mesh of [
+      this.torsoMesh,
+      this.leftLegMesh,
+      this.rightLegMesh,
+      this.leftArmMesh,
+      this.rightArmMesh,
+      this.headMesh,
+    ]) {
+      const m = mesh.material;
+      if (Array.isArray(m)) m.forEach((x) => oldMats.add(x));
+      else oldMats.add(m);
+    }
+
     const skinMat = new THREE.MeshStandardMaterial({ color: next.skinColor, roughness: 0.45 });
     const shirtMat = new THREE.MeshStandardMaterial({ color: next.shirtColor, roughness: 0.4 });
     const pantsMat = new THREE.MeshStandardMaterial({ color: next.pantsColor, roughness: 0.5 });
@@ -174,13 +190,12 @@ export class BlockyAvatar {
       skinMat,
     ];
 
+    oldMats.forEach((m) => m.dispose());
     this.applyHat(next.hat);
   }
 
   private applyHat(hat: HatStyle): void {
-    while (this.hatHolder.children.length > 0) {
-      this.hatHolder.remove(this.hatHolder.children[0]);
-    }
+    clearAndDisposeGroup(this.hatHolder);
 
     if (hat === 'none') return;
 
