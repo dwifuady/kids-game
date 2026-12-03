@@ -434,16 +434,48 @@ body {
   overflow-y: auto;
 }
 
-.game-logo {
-  font-size: 44px;
-  font-weight: 700;
-  margin: 0;
-  letter-spacing: 1px;
-  color: #1e293b;
+.maca-logo-lockup {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 4px;
 }
 
-.game-logo span {
-  color: #00b06f;
+.maca-logo-icon {
+  width: 58px;
+  height: 58px;
+  filter: drop-shadow(0 4px 6px rgba(15, 23, 42, 0.18));
+}
+
+.game-logo {
+  font-size: 46px;
+  font-weight: 700;
+  margin: 0;
+  letter-spacing: 2px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.logo-syllable {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 12px;
+  border-radius: 16px;
+  color: #ffffff;
+  line-height: 1.1;
+}
+
+.logo-ma {
+  background: linear-gradient(180deg, #ff7a59 0%, #ef4444 100%);
+  box-shadow: 0 5px 0 #b91c1c;
+}
+
+.logo-ca {
+  background: linear-gradient(180deg, #22d38b 0%, #00b06f 100%);
+  box-shadow: 0 5px 0 #047857;
 }
 
 .game-subtitle {

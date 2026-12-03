@@ -1,8 +1,10 @@
 <img src="assets/icon.svg" width="64" height="64" alt="">
 
-# BloxBaca 🧱⭐
+# Maca 🧱⭐
 
 Game 3D berbasis web bergaya **Roblox Obby** yang dirancang khusus untuk **anak usia 4 tahun** yang baru mulai belajar membaca dalam Bahasa Indonesia.
+
+Main langsung di: **https://dwifuady.github.io/maca/**
 
 ## Fitur Utama
 - **Gameplay 3D ala Roblox Obby**: Karakter blocky (R6-style) dengan tekstur stud plastik khas Roblox, pet melayang lucu, checkpoint bercahaya, jembatan pelangi yang muncul saat jawaban benar, trampolin pantul, bintang emas, dan piala kemenangan.

@@ -1,8 +1,8 @@
 {
-  "name": "bloxbaca-kids-game",
+  "name": "maca",
   "version": "1.0.0",
   "private": true,
-  "description": "Roblox-style 3D web game for 4-year-olds learning to read in Bahasa Indonesia",
+  "description": "Maca — Roblox-style 3D web game for 4-year-olds learning to read in Bahasa Indonesia",
   "type": "module",
   "scripts": {
     "dev": "vite",

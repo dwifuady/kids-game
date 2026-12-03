@@ -6,7 +6,8 @@ import { RobloxReadingEngine } from './game/gameEngine';
 import type { GameProgress, WorldId } from './types';
 import { GameHud } from './ui/hud';
 
-const STORAGE_KEY = 'bloxbaca_progress_v1';
+const STORAGE_KEY = 'maca_progress_v1';
+const LEGACY_STORAGE_KEY = 'bloxbaca_progress_v1';
 
 const DEFAULT_PROGRESS: GameProgress = {
   stars: 0,
@@ -23,7 +24,7 @@ const DEFAULT_PROGRESS: GameProgress = {
 
 function loadProgress(): GameProgress {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_STORAGE_KEY);
     if (!raw) return structuredClone(DEFAULT_PROGRESS);
     const parsed = JSON.parse(raw) as Partial<GameProgress>;
     return {

@@ -1,4 +1,4 @@
-name: Deploy BloxBaca to GitHub Pages
+name: Deploy Maca to GitHub Pages
 
 on:
   push:

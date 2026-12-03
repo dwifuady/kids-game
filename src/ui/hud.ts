@@ -126,7 +126,12 @@ export class GameHud {
       <!-- Start Welcome Overlay -->
       <div id="start-overlay" class="overlay-backdrop">
         <div class="modal-card">
-          <h1 class="game-logo">🧱 BLOX<span>BACA</span></h1>
+          <div class="maca-logo-lockup">
+            <img src="./favicon.svg" alt="Maca" class="maca-logo-icon" />
+            <h1 class="game-logo">
+              <span class="logo-syllable logo-ma">MA</span><span class="logo-syllable logo-ca">CA</span>
+            </h1>
+          </div>
           <p class="game-subtitle">Ayo lompat & belajar membaca seperti di Roblox!</p>
           <div id="start-world-grid" class="world-grid"></div>
           <button id="btn-play-start" class="rblx-btn rblx-btn-green play-big-btn" type="button">

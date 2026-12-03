@@ -1,9 +1,9 @@
 services:
-  bloxbaca:
+  maca:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: bloxbaca
+    container_name: maca
     ports:
       - "8080:80"
     restart: unless-stopped
