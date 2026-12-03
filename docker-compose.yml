@@ -1,0 +1,9 @@
+services:
+  bloxbaca:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: bloxbaca
+    ports:
+      - "8080:80"
+    restart: unless-stopped

@@ -1,0 +1,21 @@
+{
+  "name": "bloxbaca-kids-game",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Roblox-style 3D web game for 4-year-olds learning to read in Bahasa Indonesia",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "node --experimental-strip-types --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "three": "^0.175.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.175.0",
+    "typescript": "^5.8.2",
+    "vite": "^6.2.3"
+  }
+}
