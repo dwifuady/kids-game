@@ -86,7 +86,7 @@ export class SoundEngine {
   private getClipUrl(clipId: string): string {
     const base = import.meta.env.BASE_URL ?? './';
     const normalizedBase = base.endsWith('/') ? base : `${base}/`;
-    return `${normalizedBase}audio/voice/${clipId}.mp3?v=el1`;
+    return `${normalizedBase}audio/voice/${clipId}.mp3?v=el2`;
   }
 
   private loadClipBuffer(clipId: string): Promise<AudioBuffer | null> {

@@ -7,7 +7,8 @@ const OUT_DIR = path.resolve(process.cwd(), 'public', 'audio', 'voice');
 
 // Optional ElevenLabs override if user sets ELEVENLABS_API_KEY
 const ELEVENLABS_KEY = process.env.ELEVENLABS_API_KEY?.trim();
-const ELEVENLABS_VOICE_ID = process.env.ELEVENLABS_VOICE_ID?.trim() || 'EXAVITQu4vr4xnSDxMaL'; // Sarah (warm multilingual)
+const ELEVENLABS_VOICE_ID = process.env.ELEVENLABS_VOICE_ID?.trim() || 'cgSgspJ2msm6clMCkdW9'; // Jessica - Playful, Bright, Warm
+const ELEVENLABS_MODEL_ID = process.env.ELEVENLABS_MODEL_ID?.trim() || 'eleven_v4';
 
 async function synthElevenLabs(text: string): Promise<Buffer> {
   const url = `https://api.elevenlabs.io/v1/text-to-speech/${ELEVENLABS_VOICE_ID}?output_format=mp3_44100_64`;
@@ -23,13 +24,12 @@ async function synthElevenLabs(text: string): Promise<Buffer> {
       },
       body: JSON.stringify({
         text,
-        model_id: 'eleven_multilingual_v2',
+        model_id: ELEVENLABS_MODEL_ID,
+        language_code: 'id',
         voice_settings: {
-          stability: 0.48,
-          similarity_boost: 0.8,
-          style: 0.45,
-          use_speaker_boost: true,
-          speed: 0.92,
+          stability: 0.5,
+          similarity_boost: 0.75,
+          speed: 0.95,
         },
       }),
     });
@@ -63,7 +63,9 @@ async function synthEdgeNeural(tts: MsEdgeTTS, text: string): Promise<Buffer> {
 async function main(): Promise<void> {
   await mkdir(OUT_DIR, { recursive: true });
   const clips = buildVoiceCatalog();
-  const provider = ELEVENLABS_KEY ? 'ElevenLabs (eleven_multilingual_v2)' : 'Azure Neural (id-ID-GadisNeural)';
+  const provider = ELEVENLABS_KEY
+    ? `ElevenLabs (${ELEVENLABS_MODEL_ID}, voice ${ELEVENLABS_VOICE_ID})`
+    : 'Azure Neural (id-ID-GadisNeural)';
   console.log(`Generating ${clips.length} Indonesian voiceover clips using ${provider}...`);
 
   let tts: MsEdgeTTS | null = null;
