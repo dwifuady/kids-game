@@ -10,27 +10,42 @@ const ELEVENLABS_KEY = process.env.ELEVENLABS_API_KEY?.trim();
 const ELEVENLABS_VOICE_ID = process.env.ELEVENLABS_VOICE_ID?.trim() || 'EXAVITQu4vr4xnSDxMaL'; // Sarah (warm multilingual)
 
 async function synthElevenLabs(text: string): Promise<Buffer> {
-  const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${ELEVENLABS_VOICE_ID}`, {
-    method: 'POST',
-    headers: {
-      'xi-api-key': ELEVENLABS_KEY!,
-      'Content-Type': 'application/json',
-      Accept: 'audio/mpeg',
-    },
-    body: JSON.stringify({
-      text,
-      model_id: 'eleven_multilingual_v2',
-      voice_settings: {
-        stability: 0.55,
-        similarity_boost: 0.78,
-        style: 0.35,
+  const url = `https://api.elevenlabs.io/v1/text-to-speech/${ELEVENLABS_VOICE_ID}?output_format=mp3_44100_64`;
+  let lastError: Error | null = null;
+
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'xi-api-key': ELEVENLABS_KEY!,
+        'Content-Type': 'application/json',
+        Accept: 'audio/mpeg',
       },
-    }),
-  });
-  if (!res.ok) {
-    throw new Error(`ElevenLabs error ${res.status}: ${await res.text()}`);
+      body: JSON.stringify({
+        text,
+        model_id: 'eleven_multilingual_v2',
+        voice_settings: {
+          stability: 0.48,
+          similarity_boost: 0.8,
+          style: 0.45,
+          use_speaker_boost: true,
+          speed: 0.92,
+        },
+      }),
+    });
+    if (res.ok) {
+      return Buffer.from(await res.arrayBuffer());
+    }
+    const errText = await res.text();
+    lastError = new Error(`ElevenLabs error ${res.status}: ${errText}`);
+    if (res.status === 429 || res.status >= 500) {
+      await new Promise((r) => setTimeout(r, attempt * 1500));
+      continue;
+    }
+    throw lastError;
   }
-  return Buffer.from(await res.arrayBuffer());
+
+  throw lastError ?? new Error('ElevenLabs failed after retries');
 }
 
 async function synthEdgeNeural(tts: MsEdgeTTS, text: string): Promise<Buffer> {
