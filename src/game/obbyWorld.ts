@@ -143,10 +143,9 @@ export class ObbyWorld {
 
     // 1. Start Spawn Plaza (seamlessly reaches approach walkway at z = -4.25)
     this.addBoxPlatform('start-plaza', 0, -0.6, 0.15, 11.5, 1.2, 9.3, '#58CC02', 'solid');
-    this.addBlockyTree(-4.6, 0, 3.4);
-    this.addBlockyTree(4.6, 0, 3.4);
-    this.addFlowerCluster(-3.8, 0, 0.2);
-    this.addFlowerCluster(3.9, 0, 0.5);
+    this.addBlockyTree(4.9, 0, 3.6);
+    this.addFlowerCluster(-4.2, 0, 2.8);
+    this.addFlowerCluster(4.1, 0, 0.5);
 
     // Classic glowing spawn pad at z = 2.5
     const spawnPadTex = createCheckpointTexture(0, true);
@@ -164,8 +163,9 @@ export class ObbyWorld {
         const islandColors = ['#58CC02', '#4ECDC4', '#74C69D', '#52B788', '#68D391', '#48CAE4'];
         const color = islandColors[idx % islandColors.length];
         this.addBoxPlatform(`island-${idx}`, 0, -0.6, checkpointZ, 11.5, 1.2, 6.2, color, 'solid');
-        this.addBlockyTree(idx % 2 === 0 ? -4.7 : 4.7, 0, checkpointZ + 1.4);
-        this.addFlowerCluster(idx % 2 === 0 ? 4.4 : -4.4, 0, checkpointZ + 1.6);
+        // Place tree on the OPPOSITE side from the checkpoint sign so it never blocks the sign!
+        this.addBlockyTree(idx % 2 === 0 ? 4.9 : -4.9, 0, checkpointZ + 1.7);
+        this.addFlowerCluster(idx % 2 === 0 ? -4.3 : 4.3, 0, checkpointZ + 1.8);
       }
 
       // Checkpoint Pad
@@ -386,8 +386,9 @@ export class ObbyWorld {
   private addCheckpointSign(step: ReadingStep, x: number, z: number): void {
     const postGroup = new THREE.Group();
     const postMat = new THREE.MeshStandardMaterial({ color: '#8D5524', roughness: 0.6 });
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.4, 0.28), postMat);
-    post.position.y = 1.2;
+    // Place wooden post behind the board and stop cleanly below its front face so it never clips the text
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.2, 0.24), postMat);
+    post.position.set(0, 1.1, -0.18);
     post.castShadow = true;
 
     const topLabel = this.getSignSubtitle(step);
@@ -395,15 +396,15 @@ export class ObbyWorld {
     const boardMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35 });
     const backMat = new THREE.MeshStandardMaterial({ color: this.world.accentColor, roughness: 0.45 });
     const board = new THREE.Mesh(
-      new THREE.BoxGeometry(2.6, 1.95, 0.18),
+      new THREE.BoxGeometry(2.7, 2.0, 0.16),
       [backMat, backMat, backMat, backMat, boardMat, backMat],
     );
-    board.position.y = 2.65;
+    board.position.set(0, 2.75, 0.02);
     board.castShadow = true;
 
     postGroup.add(post, board);
     postGroup.position.set(x, 0, z);
-    postGroup.rotation.y = x < 0 ? 0.32 : -0.32;
+    postGroup.rotation.y = x < 0 ? 0.36 : -0.36;
     this.group.add(postGroup);
 
     this.signs.push({ step, boardMesh: board, accentColor: this.world.accentColor });

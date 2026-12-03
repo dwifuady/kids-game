@@ -41,6 +41,8 @@ export class RobloxReadingEngine {
   private coyoteTimer = 0;
   private jumpBufferTimer = 0;
   private cameraYaw = 0;
+  private cameraPitch = 0.46;
+  private cameraDistance = 10.6;
   private lastSpokenStep = -1;
   private activeCheckpointIndex = 0;
   private readonly solvedSteps = new Set<number>();
@@ -126,6 +128,8 @@ export class RobloxReadingEngine {
     this.lastSpokenStep = -1;
     this.wrongCooldown = 0;
     this.cameraYaw = 0;
+    this.cameraPitch = 0.46;
+    this.cameraDistance = 10.6;
 
     if (this.obby) {
       this.scene.remove(this.obby.group);
@@ -211,6 +215,8 @@ export class RobloxReadingEngine {
     const spawn = this.obby.getCheckpointSpawn(this.activeCheckpointIndex);
     this.avatar.group.position.copy(spawn);
     this.avatar.group.rotation.y = Math.PI;
+    this.cameraYaw = 0;
+    this.cameraPitch = 0.46;
     this.velocity.set(0, 2.2, 0);
     this.particles.spawnSparkles(spawn.clone().add(new THREE.Vector3(0, 1.1, 0)), '#60A5FA', 16);
     this.sound.playBounce();
@@ -260,13 +266,10 @@ export class RobloxReadingEngine {
     this.wrongCooldown = Math.max(0, this.wrongCooldown - dt);
     this.bounceCooldown = Math.max(0, this.bounceCooldown - dt);
 
-    // Camera yaw orbit with gentle auto-recenter so kids never lose sight of the Obby ahead
-    if (Math.abs(inp.cameraYawDelta) > 0.0001) {
-      this.cameraYaw += inp.cameraYawDelta;
-    } else if (Math.hypot(inp.moveX, inp.moveZ) > 0.2) {
-      this.cameraYaw = THREE.MathUtils.lerp(this.cameraYaw, 0, dt * 1.1);
-    }
-    this.cameraYaw = THREE.MathUtils.clamp(this.cameraYaw, -1.1, 1.1);
+    // Full 360° Roblox-style free orbit camera (drag anywhere on canvas, no auto-snap fight)
+    this.cameraYaw += inp.cameraYawDelta;
+    this.cameraPitch = THREE.MathUtils.clamp(this.cameraPitch + inp.cameraPitchDelta, 0.16, 1.18);
+    this.cameraDistance = THREE.MathUtils.clamp(this.cameraDistance + inp.cameraZoomDelta, 6.5, 16.5);
 
     // Move relative to camera yaw (default yaw = 0 faces -Z)
     const moveSpeed = 7.4;
@@ -488,17 +491,17 @@ export class RobloxReadingEngine {
 
   private updateCamera(dt: number): void {
     const target = this.avatar.group.position;
-    const distance = 10.2;
-    const height = 6.2;
+    const horizDist = Math.cos(this.cameraPitch) * this.cameraDistance;
+    const vertDist = Math.sin(this.cameraPitch) * this.cameraDistance;
 
     const desiredPos = new THREE.Vector3(
-      target.x + Math.sin(this.cameraYaw) * distance,
-      Math.max(2.2, target.y + height),
-      target.z + Math.cos(this.cameraYaw) * distance,
+      target.x + Math.sin(this.cameraYaw) * horizDist,
+      Math.max(1.2, target.y + 1.6 + vertDist),
+      target.z + Math.cos(this.cameraYaw) * horizDist,
     );
 
-    this.camera.position.lerp(desiredPos, Math.min(1, dt * 6.5));
-    const lookTarget = new THREE.Vector3(target.x, target.y + 1.5, target.z - 2.4);
+    this.camera.position.lerp(desiredPos, Math.min(1, dt * 11));
+    const lookTarget = new THREE.Vector3(target.x, target.y + 1.55, target.z);
     this.camera.lookAt(lookTarget);
   }
 }

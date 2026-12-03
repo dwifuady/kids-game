@@ -3,6 +3,8 @@ export interface InputState {
   moveZ: number; // -1 (forward) to +1 (backward)
   jumpPressed: boolean;
   cameraYawDelta: number;
+  cameraPitchDelta: number;
+  cameraZoomDelta: number;
 }
 
 export class InputManager {
@@ -11,14 +13,16 @@ export class InputManager {
   private joyZ = 0;
   private jumpQueued = false;
   private cameraYawDelta = 0;
+  private cameraPitchDelta = 0;
+  private cameraZoomDelta = 0;
 
   private activeJoyPointerId: number | null = null;
   private joyOriginX = 0;
   private joyOriginY = 0;
   private readonly joyMaxRadius = 46;
 
-  private activeCamPointerId: number | null = null;
-  private lastCamX = 0;
+  private readonly camPointers = new Map<number, { x: number; y: number }>();
+  private lastPinchDist: number | null = null;
 
   private joyKnobEl: HTMLElement | null = null;
   private onAnyInteraction?: () => void;
@@ -54,6 +58,8 @@ export class InputManager {
       this.keys.clear();
       this.joyX = 0;
       this.joyZ = 0;
+      this.camPointers.clear();
+      this.lastPinchDist = null;
     });
   }
 
@@ -64,6 +70,7 @@ export class InputManager {
     canvasEl: HTMLElement,
   ): void {
     this.joyKnobEl = joystickKnob;
+    canvasEl.style.touchAction = 'none';
 
     const resetJoy = () => {
       this.activeJoyPointerId = null;
@@ -76,6 +83,7 @@ export class InputManager {
 
     joystickZone.addEventListener('pointerdown', (e) => {
       e.preventDefault();
+      e.stopPropagation();
       this.onAnyInteraction?.();
       joystickZone.setPointerCapture(e.pointerId);
       this.activeJoyPointerId = e.pointerId;
@@ -99,6 +107,7 @@ export class InputManager {
 
     jumpButton.addEventListener('pointerdown', (e) => {
       e.preventDefault();
+      e.stopPropagation();
       this.onAnyInteraction?.();
       this.jumpQueued = true;
       jumpButton.classList.add('pressed');
@@ -108,24 +117,68 @@ export class InputManager {
     jumpButton.addEventListener('pointerleave', releaseJump);
     jumpButton.addEventListener('pointercancel', releaseJump);
 
-    // Optional Roblox-style camera orbit by dragging on the 3D canvas
+    // Full 360° Roblox-style orbit camera via touch drag or mouse drag on the 3D canvas
+    // Supports simultaneous multi-touch (left thumb on joystick, right thumb rotating camera!)
+    // plus 2-finger pinch zoom on mobile and scroll-wheel zoom on desktop.
+    const getPinchDistance = (): number | null => {
+      if (this.camPointers.size < 2) return null;
+      const [p1, p2] = Array.from(this.camPointers.values());
+      return Math.hypot(p2.x - p1.x, p2.y - p1.y);
+    };
+
     canvasEl.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
       this.onAnyInteraction?.();
-      if (this.activeCamPointerId !== null) return;
-      this.activeCamPointerId = e.pointerId;
-      this.lastCamX = e.clientX;
+      if (e.pointerId === this.activeJoyPointerId) return;
+      try {
+        canvasEl.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore if capture is unsupported
+      }
+      this.camPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      this.lastPinchDist = getPinchDistance();
     });
-    window.addEventListener('pointermove', (e) => {
-      if (e.pointerId !== this.activeCamPointerId) return;
-      const dx = e.clientX - this.lastCamX;
-      this.lastCamX = e.clientX;
-      this.cameraYawDelta -= dx * 0.006;
-    });
-    window.addEventListener('pointerup', (e) => {
-      if (e.pointerId === this.activeCamPointerId) {
-        this.activeCamPointerId = null;
+
+    canvasEl.addEventListener('pointermove', (e) => {
+      const prev = this.camPointers.get(e.pointerId);
+      if (!prev) return;
+      e.preventDefault();
+
+      const dx = e.clientX - prev.x;
+      const dy = e.clientY - prev.y;
+      prev.x = e.clientX;
+      prev.y = e.clientY;
+
+      if (this.camPointers.size === 1) {
+        this.cameraYawDelta -= dx * 0.0085;
+        this.cameraPitchDelta += dy * 0.0065;
+      } else if (this.camPointers.size >= 2) {
+        const dist = getPinchDistance();
+        if (dist !== null && this.lastPinchDist !== null) {
+          this.cameraZoomDelta -= (dist - this.lastPinchDist) * 0.03;
+        }
+        this.lastPinchDist = dist;
       }
     });
+
+    const releaseCamPointer = (e: PointerEvent) => {
+      if (!this.camPointers.has(e.pointerId)) return;
+      this.camPointers.delete(e.pointerId);
+      this.lastPinchDist = getPinchDistance();
+    };
+
+    canvasEl.addEventListener('pointerup', releaseCamPointer);
+    canvasEl.addEventListener('pointercancel', releaseCamPointer);
+    canvasEl.addEventListener('lostpointercapture', releaseCamPointer);
+
+    canvasEl.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        this.cameraZoomDelta += Math.sign(e.deltaY) * 0.8;
+      },
+      { passive: false },
+    );
   }
 
   private updateJoyFromPointer(clientX: number, clientY: number): void {
@@ -169,10 +222,14 @@ export class InputManager {
       moveZ,
       jumpPressed: this.jumpQueued,
       cameraYawDelta: this.cameraYawDelta,
+      cameraPitchDelta: this.cameraPitchDelta,
+      cameraZoomDelta: this.cameraZoomDelta,
     };
 
     this.jumpQueued = false;
     this.cameraYawDelta = 0;
+    this.cameraPitchDelta = 0;
+    this.cameraZoomDelta = 0;
     return state;
   }
 }
