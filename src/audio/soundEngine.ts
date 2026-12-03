@@ -3,6 +3,10 @@ export class SoundEngine {
   private enabled = true;
   private indonesianVoice: SpeechSynthesisVoice | null = null;
 
+  private readonly bufferCache = new Map<string, Promise<AudioBuffer | null>>();
+  private currentVoiceSource: AudioBufferSourceNode | null = null;
+  private playToken = 0;
+
   constructor() {
     this.loadVoices();
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -15,7 +19,6 @@ export class SoundEngine {
   private loadVoices(): void {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     const voices = window.speechSynthesis.getVoices();
-    // Prefer Indonesian female/natural voices if available
     this.indonesianVoice =
       voices.find((v) => v.lang.toLowerCase().startsWith('id') && /google|gadis|damayanti|natural/i.test(v.name)) ??
       voices.find((v) => v.lang.toLowerCase().startsWith('id')) ??
@@ -25,7 +28,9 @@ export class SoundEngine {
   private ensureContext(): AudioContext | null {
     if (!this.enabled || typeof window === 'undefined') return null;
     if (!this.ctx) {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (AudioCtx) {
         this.ctx = new AudioCtx();
       }
@@ -37,13 +42,24 @@ export class SoundEngine {
   }
 
   public unlock(): void {
-    this.ensureContext();
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    // Play a tiny silent buffer to reliably unlock iOS Safari Web Audio on first tap
+    try {
+      const silent = ctx.createBuffer(1, 1, 22050);
+      const src = ctx.createBufferSource();
+      src.buffer = silent;
+      src.connect(ctx.destination);
+      src.start(0);
+    } catch {
+      // Ignore unlock errors
+    }
   }
 
   public setEnabled(enabled: boolean): void {
     this.enabled = enabled;
-    if (!enabled && typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
+    if (!enabled) {
+      this.stopVoice();
     }
   }
 
@@ -51,17 +67,134 @@ export class SoundEngine {
     return this.enabled;
   }
 
-  public speak(text: string, interrupt = true): void {
-    if (!this.enabled || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    if (interrupt) {
+  public stopVoice(): void {
+    this.playToken++;
+    if (this.currentVoiceSource) {
+      try {
+        this.currentVoiceSource.onended = null;
+        this.currentVoiceSource.stop();
+      } catch {
+        // Already stopped
+      }
+      this.currentVoiceSource = null;
+    }
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
     }
+  }
+
+  private getClipUrl(clipId: string): string {
+    const base = import.meta.env.BASE_URL ?? './';
+    const normalizedBase = base.endsWith('/') ? base : `${base}/`;
+    return `${normalizedBase}audio/voice/${clipId}.mp3`;
+  }
+
+  private loadClipBuffer(clipId: string): Promise<AudioBuffer | null> {
+    const existing = this.bufferCache.get(clipId);
+    if (existing) return existing;
+
+    const ctx = this.ensureContext();
+    if (!ctx) return Promise.resolve(null);
+
+    const promise = fetch(this.getClipUrl(clipId))
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.arrayBuffer();
+      })
+      .then((arr) => ctx.decodeAudioData(arr))
+      .catch(() => {
+        this.bufferCache.delete(clipId);
+        return null;
+      });
+
+    this.bufferCache.set(clipId, promise);
+    return promise;
+  }
+
+  public preloadClips(clipIds: string[]): void {
+    if (!this.enabled) return;
+    // Preload gently in the background without blocking gameplay
+    for (const id of clipIds) {
+      void this.loadClipBuffer(id);
+    }
+  }
+
+  /**
+   * Plays one or more pre-generated neural Indonesian MP3 clips in sequence
+   * via Web Audio API (reliable on iOS/Android), falling back to Web Speech API
+   * only if a clip cannot be fetched or decoded.
+   */
+  public playVoiceClips(clipIds: string[], fallbackText: string): void {
+    if (!this.enabled) return;
+    this.stopVoice();
+    const token = this.playToken;
+
+    const ctx = this.ensureContext();
+    if (!ctx || clipIds.length === 0) {
+      this.speakFallback(fallbackText);
+      return;
+    }
+
+    void this.runClipSequence(ctx, clipIds, fallbackText, token);
+  }
+
+  private async runClipSequence(
+    ctx: AudioContext,
+    clipIds: string[],
+    fallbackText: string,
+    token: number,
+  ): Promise<void> {
+    const buffers = await Promise.all(clipIds.map((id) => this.loadClipBuffer(id)));
+    if (token !== this.playToken || !this.enabled) return;
+
+    if (buffers.some((b) => !b)) {
+      this.speakFallback(fallbackText);
+      return;
+    }
+
+    for (const buffer of buffers) {
+      if (token !== this.playToken || !this.enabled || !buffer) return;
+      await this.playSingleBuffer(ctx, buffer, token);
+    }
+  }
+
+  private playSingleBuffer(ctx: AudioContext, buffer: AudioBuffer, token: number): Promise<void> {
+    return new Promise((resolve) => {
+      if (token !== this.playToken || !this.enabled) {
+        resolve();
+        return;
+      }
+      if (ctx.state === 'suspended') {
+        void ctx.resume();
+      }
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+
+      const gain = ctx.createGain();
+      gain.gain.value = 1.0;
+
+      source.connect(gain);
+      gain.connect(ctx.destination);
+
+      this.currentVoiceSource = source;
+      source.onended = () => {
+        if (this.currentVoiceSource === source) {
+          this.currentVoiceSource = null;
+        }
+        resolve();
+      };
+      source.start(0);
+    });
+  }
+
+  public speakFallback(text: string): void {
+    if (!this.enabled || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = 'id-ID';
     if (this.indonesianVoice) {
       utterance.voice = this.indonesianVoice;
     }
-    // Slightly slower and warm pitch so a 4-year-old hears every syllable clearly
     utterance.rate = 0.88;
     utterance.pitch = 1.15;
     utterance.volume = 1;
@@ -125,7 +258,6 @@ export class SoundEngine {
     const ctx = this.ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
-    // Cheerful ascending major arpeggio
     const notes = [523.25, 659.25, 783.99, 1046.5];
     notes.forEach((freq, i) => {
       const osc = ctx.createOscillator();
@@ -146,7 +278,6 @@ export class SoundEngine {
     const ctx = this.ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
-    // Soft cartoon boing (never harsh buzzer for a 4-year-old!)
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'sine';

@@ -35,6 +35,7 @@ export class GameHud {
   private feedbackToastEl!: HTMLElement;
   private soundBtnEl!: HTMLButtonElement;
   private caseBtnEl!: HTMLButtonElement;
+  private fullscreenBtnEl!: HTMLButtonElement;
 
   private startOverlayEl!: HTMLElement;
   private worldPickerOverlayEl!: HTMLElement;
@@ -86,6 +87,7 @@ export class GameHud {
             <div class="star-pill">⭐ <span id="star-count">${stars}</span></div>
             <button id="btn-case" class="rblx-btn" type="button">${this.letterCase === 'upper' ? 'ABC' : 'abc'}</button>
             <button id="btn-sound" class="rblx-btn" type="button">${soundEnabled ? '🔊' : '🔇'}</button>
+            <button id="btn-fullscreen" class="rblx-btn btn-icon" type="button" title="Layar Penuh" aria-label="Layar Penuh"></button>
           </div>
         </div>
 
@@ -195,6 +197,7 @@ export class GameHud {
     this.feedbackToastEl = this.root.querySelector('#feedback-toast')!;
     this.soundBtnEl = this.root.querySelector('#btn-sound')!;
     this.caseBtnEl = this.root.querySelector('#btn-case')!;
+    this.fullscreenBtnEl = this.root.querySelector('#btn-fullscreen')!;
 
     this.startOverlayEl = this.root.querySelector('#start-overlay')!;
     this.worldPickerOverlayEl = this.root.querySelector('#world-picker-overlay')!;
@@ -208,14 +211,71 @@ export class GameHud {
     this.jumpBtnEl = this.root.querySelector('#btn-jump')!;
 
     this.wireEvents();
+    this.updateFullscreenIcon();
     this.renderWorldCards();
     this.renderWardrobe();
+  }
+
+  private isFullscreen(): boolean {
+    const doc = document as Document & { webkitFullscreenElement?: Element | null };
+    return Boolean(document.fullscreenElement || doc.webkitFullscreenElement);
+  }
+
+  private updateFullscreenIcon(): void {
+    const active = this.isFullscreen();
+    this.fullscreenBtnEl.title = active ? 'Keluar Layar Penuh' : 'Layar Penuh';
+    this.fullscreenBtnEl.setAttribute('aria-label', this.fullscreenBtnEl.title);
+    this.fullscreenBtnEl.innerHTML = active
+      ? `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/></svg>`
+      : `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>`;
+  }
+
+  private async toggleFullscreen(): Promise<void> {
+    const doc = document as Document & {
+      webkitFullscreenElement?: Element | null;
+      webkitExitFullscreen?: () => Promise<void> | void;
+    };
+    const rootEl = document.documentElement as HTMLElement & {
+      webkitRequestFullscreen?: () => Promise<void> | void;
+    };
+
+    try {
+      if (this.isFullscreen()) {
+        if (document.exitFullscreen) {
+          await document.exitFullscreen();
+        } else if (doc.webkitExitFullscreen) {
+          await doc.webkitExitFullscreen();
+        }
+      } else {
+        if (rootEl.requestFullscreen) {
+          await rootEl.requestFullscreen({ navigationUI: 'hide' } as FullscreenOptions);
+        } else if (rootEl.webkitRequestFullscreen) {
+          await rootEl.webkitRequestFullscreen();
+        } else {
+          this.showFeedback('wrong', 'Untuk layar penuh di iPhone, pilih Share → Tambahkan ke Layar Utama!');
+          return;
+        }
+        // Gracefully suggest landscape on mobile phones once fullscreen is active
+        const orientation = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> };
+        if (orientation?.lock && window.matchMedia('(pointer: coarse)').matches) {
+          orientation.lock('landscape').catch(() => {});
+        }
+      }
+    } catch {
+      this.showFeedback('wrong', 'Browser ini tidak mengizinkan layar penuh otomatis.');
+    }
+    this.updateFullscreenIcon();
   }
 
   private wireEvents(): void {
     this.missionCardEl.addEventListener('click', () => this.callbacks.onReplayVoice());
     this.soundBtnEl.addEventListener('click', () => this.callbacks.onToggleSound());
     this.caseBtnEl.addEventListener('click', () => this.callbacks.onToggleLetterCase());
+    this.fullscreenBtnEl.addEventListener('click', () => {
+      void this.toggleFullscreen();
+    });
+    document.addEventListener('fullscreenchange', () => this.updateFullscreenIcon());
+    document.addEventListener('webkitfullscreenchange', () => this.updateFullscreenIcon());
     this.root.querySelector('#btn-dance')!.addEventListener('click', () => this.callbacks.onDance());
     this.root.querySelector('#btn-respawn')!.addEventListener('click', () => this.callbacks.onRespawn());
 

@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
+import { statSync } from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
+import { buildVoiceCatalog, normalizeIndonesianTts } from '../src/audio/voiceCatalog.ts';
 import { formatLabel, getWorldById, READING_WORLDS } from '../src/curriculum/readingData.ts';
 
 test('all three Indonesian reading worlds exist with kid-friendly steps', () => {
@@ -46,4 +49,21 @@ test('formatLabel handles uppercase and lowercase cleanly', () => {
   assert.equal(formatLabel('BA', 'lower'), 'ba');
   assert.equal(formatLabel('Bola', 'upper'), 'BOLA');
   assert.equal(formatLabel('Bola', 'lower'), 'bola');
+});
+
+test('voice catalog normalizes Indonesian syllables and has all generated MP3 clips', () => {
+  assert.equal(
+    normalizeIndonesianTts('Ayo cari balok... BI! B, I... BI!'),
+    'Ayo cari balok... bi! be, i... bi!',
+  );
+
+  const clips = buildVoiceCatalog();
+  assert.ok(clips.length >= 70);
+
+  const voiceDir = path.resolve(process.cwd(), 'public', 'audio', 'voice');
+  for (const clip of clips) {
+    const filePath = path.join(voiceDir, `${clip.id}.mp3`);
+    const stat = statSync(filePath);
+    assert.ok(stat.size > 500, `Voiceover MP3 ${clip.id}.mp3 should be non-empty`);
+  }
 });

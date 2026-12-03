@@ -10,9 +10,10 @@ Game 3D berbasis web bergaya **Roblox Obby** yang dirancang khusus untuk **anak 
   1. **Pulau Huruf** — Mengenal huruf vokal & konsonan dasar (`A, I, U, E, O, B`).
   2. **Pulau Suku Kata** — Membaca suku kata terbuka (`BA, BI, BU, MA, SA, KU`).
   3. **Pulau Rakit Kata** — Merakit 2 suku kata menjadi kata utuh (`BOLA`, `BUKU`, `SAPI`) + mainan 3D hadiah.
-- **Panduan Suara Bahasa Indonesia**: Setiap tantangan dibacakan otomatis (Web Speech API `id-ID`) lengkap dengan efek suara ceria dan feedback lembut saat salah langkah.
+- **Voiceover Neural Bahasa Indonesia**: Semua 81 dialog sudah di-*pre-generate* dengan suara neural natural (`id-ID-GadisNeural`) agar hangat dan jelas untuk anak, dan bisa digenerate ulang dengan **ElevenLabs** kapan saja (`ELEVENLABS_API_KEY=... npm run generate:voice`).
 - **Ramah Anak 4 Tahun**:
   - Kontrol fleksibel: **Keyboard** (`WASD` / tombol Panah, `Spasi` lompat, `E` joget) dan **Layar Sentuh / Mouse** (Joystick virtual kiri + tombol `LOMPAT` & `JOGET` besar di kanan).
+  - Tombol **Layar Penuh (Fullscreen)** di pojok kanan atas HUD.
   - Fisika sangat ramah (*auto-respawn* otomatis ke checkpoint tanpa kalah/hukuman).
   - Toggle orang tua untuk huruf besar/kecil (`ABC` / `abc`) dan kustomisasi avatar (baju, celana, kulit, serta 5 topi 3D).
 

@@ -1,5 +1,13 @@
 import * as THREE from 'three';
 import { SoundEngine } from '../audio/soundEngine';
+import {
+  getStepPromptClipId,
+  getStepRetryClipId,
+  getStepSuccessClipId,
+  getWorldIntroClipId,
+  getWorldVictoryClipId,
+  getWrongTileClipId,
+} from '../audio/voiceCatalog';
 import { InputManager } from '../controls/inputManager';
 import type { AvatarConfig, LetterCase, ReadingStep, ReadingWorld } from '../types';
 import { BlockyAvatar } from './avatar';
@@ -139,9 +147,24 @@ export class RobloxReadingEngine {
     const firstStep = world.steps[0] ?? null;
     this.callbacks.onStepChanged(0, firstStep, 0, world.steps.length);
 
+    // Preload this world's neural Indonesian voiceover clips for instant playback
+    const worldClipIds: string[] = [getWorldIntroClipId(world.id), getWorldVictoryClipId(world.id)];
+    for (const s of world.steps) {
+      worldClipIds.push(getStepPromptClipId(s.id), getStepSuccessClipId(s.id), getStepRetryClipId(s.id));
+      for (const opt of s.options) {
+        if (!opt.isCorrect) {
+          worldClipIds.push(getWrongTileClipId(opt.label));
+        }
+      }
+    }
+    this.sound.preloadClips(worldClipIds);
+
     if (speakIntro && firstStep) {
       this.lastSpokenStep = 0;
-      this.sound.speak(`${world.introSpeech} ${firstStep.promptSpeech}`);
+      this.sound.playVoiceClips(
+        [getWorldIntroClipId(world.id), getStepPromptClipId(firstStep.id)],
+        `${world.introSpeech} ${firstStep.promptSpeech}`,
+      );
     }
   }
 
@@ -158,12 +181,15 @@ export class RobloxReadingEngine {
   public speakCurrentPrompt(): void {
     if (!this.currentWorld) return;
     if (this.worldCompleted) {
-      this.sound.speak(this.currentWorld.victorySpeech);
+      this.sound.playVoiceClips(
+        [getWorldVictoryClipId(this.currentWorld.id)],
+        this.currentWorld.victorySpeech,
+      );
       return;
     }
     const step = this.getActiveStep();
     if (step) {
-      this.sound.speak(step.promptSpeech);
+      this.sound.playVoiceClips([getStepPromptClipId(step.id)], step.promptSpeech);
     }
   }
 
@@ -395,7 +421,7 @@ export class RobloxReadingEngine {
 
       if (step && idx !== this.lastSpokenStep && !this.solvedSteps.has(idx)) {
         this.lastSpokenStep = idx;
-        this.sound.speak(step.promptSpeech);
+        this.sound.playVoiceClips([getStepPromptClipId(step.id)], step.promptSpeech);
       }
       return;
     }
@@ -411,7 +437,7 @@ export class RobloxReadingEngine {
           this.obby.markStepCorrect(idx);
           this.avatar.triggerCelebrate();
           this.sound.playCorrect();
-          this.sound.speak(step.successSpeech);
+          this.sound.playVoiceClips([getStepSuccessClipId(step.id)], step.successSpeech);
           this.particles.spawnConfetti(this.avatar.group.position.clone().add(new THREE.Vector3(0, 1.8, 0)), 34);
           this.callbacks.onStarsEarned(3);
           this.callbacks.onStepFeedback('correct', platform.tileOption.label, step.successSpeech);
@@ -431,7 +457,10 @@ export class RobloxReadingEngine {
         this.obby.markTileWrong(idx, platform.tileOption.id);
         this.sound.playGentleWrong();
         const hint = `Ups, itu ${platform.tileOption.spoken}. ${step.retryPromptSpeech}`;
-        this.sound.speak(hint);
+        this.sound.playVoiceClips(
+          [getWrongTileClipId(platform.tileOption.label), getStepRetryClipId(step.id)],
+          hint,
+        );
         this.callbacks.onStepFeedback('wrong', platform.tileOption.label, hint);
 
         // Gentle playful hop back toward the safe checkpoint island
@@ -448,7 +477,10 @@ export class RobloxReadingEngine {
     this.worldCompleted = true;
     this.avatar.triggerDance();
     this.sound.playVictoryFanfare();
-    this.sound.speak(this.currentWorld.victorySpeech);
+    this.sound.playVoiceClips(
+      [getWorldVictoryClipId(this.currentWorld.id)],
+      this.currentWorld.victorySpeech,
+    );
     this.particles.spawnConfetti(this.avatar.group.position.clone().add(new THREE.Vector3(0, 2.2, 0)), 65);
     this.callbacks.onStarsEarned(10);
     this.callbacks.onWorldCompleted(this.currentWorld);

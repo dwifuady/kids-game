@@ -8,13 +8,15 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "node --experimental-strip-types --test tests/*.test.ts"
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "generate:voice": "node --experimental-strip-types scripts/generate-voiceover.ts"
   },
   "dependencies": {
     "three": "^0.175.0"
   },
   "devDependencies": {
     "@types/three": "^0.175.0",
+    "msedge-tts": "^2.1.1",
     "typescript": "^5.8.2",
     "vite": "^6.2.3"
   }
