@@ -76,7 +76,9 @@ function bootstrap(): void {
     {
       onStartWorld: (worldId: WorldId) => {
         sound.unlock();
-        engine.loadWorld(getWorldById(worldId), progress.letterCase, true);
+        const world = getWorldById(worldId);
+        hud.setGameMode(world.mode);
+        engine.loadWorld(world, progress.letterCase, true);
       },
       onReplayVoice: () => {
         sound.unlock();

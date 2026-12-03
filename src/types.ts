@@ -1,4 +1,6 @@
-export type WorldId = 'huruf' | 'sukukata' | 'kata';
+export type WorldId = 'huruf' | 'sukukata' | 'kata' | 'roket' | 'pesawat';
+
+export type GameMode = 'obby' | 'rocket' | 'plane';
 
 export type LetterCase = 'upper' | 'lower';
 
@@ -17,6 +19,8 @@ export interface TileOption {
   spoken: string;
   isCorrect: boolean;
   color: string;
+  /** Optional big icon shown on 3D sky/space gate cards */
+  badgeEmoji?: string;
 }
 
 export interface ReadingStep {
@@ -25,15 +29,15 @@ export interface ReadingStep {
   emoji: string;
   /** Example word or full target word */
   word: string;
-  /** Target string the child is looking for on the 3D tiles */
+  /** Target string the child is looking for on the 3D tiles/gates */
   targetLabel: string;
-  /** Spoken Indonesian prompt when arriving at this checkpoint */
+  /** Spoken Indonesian prompt when arriving at this checkpoint/gate */
   promptSpeech: string;
-  /** Spoken Indonesian praise when stepping on the right tile */
+  /** Spoken Indonesian praise when selecting the right tile/gate */
   successSpeech: string;
   /** Hint template: wrong tile spoken name is prepended */
   retryPromptSpeech: string;
-  /** 2 or 3 choice tiles ahead of the checkpoint */
+  /** 2 or 3 choice tiles/gates */
   options: TileOption[];
   /** For 'kata' world: syllable slots display e.g. ['BO', 'LA'] */
   wordParts?: string[];
@@ -45,6 +49,7 @@ export interface ReadingStep {
 
 export interface ReadingWorld {
   id: WorldId;
+  mode: GameMode;
   title: string;
   shortTitle: string;
   emoji: string;

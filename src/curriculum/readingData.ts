@@ -13,14 +13,24 @@ export function formatLabel(text: string, letterCase: LetterCase): string {
   return letterCase === 'lower' ? text.toLowerCase() : text.toUpperCase();
 }
 
+interface RawOption {
+  label: string;
+  spoken: string;
+  color?: string;
+  badgeEmoji?: string;
+}
+
 function makeOptions(
-  target: string,
+  target: string | RawOption,
   targetSpoken: string,
-  distractors: Array<{ label: string; spoken: string }>,
+  distractors: RawOption[],
   seed: number,
 ): TileOption[] {
-  const raw: Array<{ label: string; spoken: string; isCorrect: boolean }> = [
-    { label: target, spoken: targetSpoken, isCorrect: true },
+  const targetObj: RawOption =
+    typeof target === 'string' ? { label: target, spoken: targetSpoken } : target;
+
+  const raw: Array<RawOption & { isCorrect: boolean }> = [
+    { ...targetObj, isCorrect: true },
     ...distractors.map((d) => ({ ...d, isCorrect: false })),
   ];
 
@@ -34,13 +44,15 @@ function makeOptions(
     label: item.label,
     spoken: item.spoken,
     isCorrect: item.isCorrect,
-    color: TILE_COLORS[(seed + idx * 2) % TILE_COLORS.length],
+    color: item.color ?? TILE_COLORS[(seed + idx * 2) % TILE_COLORS.length],
+    badgeEmoji: item.badgeEmoji,
   }));
 }
 
 export const READING_WORLDS: ReadingWorld[] = [
   {
     id: 'huruf',
+    mode: 'obby',
     title: 'Pulau Huruf',
     shortTitle: 'Huruf',
     emoji: '🔤',
@@ -152,6 +164,7 @@ export const READING_WORLDS: ReadingWorld[] = [
   },
   {
     id: 'sukukata',
+    mode: 'obby',
     title: 'Pulau Suku Kata',
     shortTitle: 'Suku Kata',
     emoji: '🧩',
@@ -263,9 +276,10 @@ export const READING_WORLDS: ReadingWorld[] = [
   },
   {
     id: 'kata',
+    mode: 'obby',
     title: 'Pulau Rakit Kata',
     shortTitle: 'Rakit Kata',
-    emoji: '🚀',
+    emoji: '🧱',
     accentColor: '#9B5DE5',
     skyTop: '#6A82FB',
     skyBottom: '#FCEABB',
@@ -378,6 +392,238 @@ export const READING_WORLDS: ReadingWorld[] = [
           6,
         ),
         rewardModel: 'cow',
+      },
+    ],
+  },
+  {
+    id: 'roket',
+    mode: 'rocket',
+    title: 'Roket Angka',
+    shortTitle: 'Roket',
+    emoji: '🚀',
+    accentColor: '#F97316',
+    skyTop: '#0F172A',
+    skyBottom: '#1E1B4B',
+    introSpeech: 'Wuuush! Roket meluncur ke luar angkasa! Ayo hitung dan terbang ke planet angka yang benar!',
+    victorySpeech: 'Hore! Astronot hebat! Roketmu berhasil menaklukkan semua angka di luar angkasa!',
+    steps: [
+      {
+        id: 'r-1',
+        emoji: '⭐',
+        word: 'SATU',
+        targetLabel: '1',
+        promptSpeech: 'Ada satu bintang! Ayo arahkan roket ke angka... satu!',
+        successSpeech: 'Wuuush! Hebat! Itu angka satu!',
+        retryPromptSpeech: 'Ayo cari planet angka satu!',
+        options: makeOptions(
+          { label: '1', spoken: 'angka satu', color: '#FF595E' },
+          'angka satu',
+          [{ label: '2', spoken: 'angka dua', color: '#1982C4' }],
+          1,
+        ),
+      },
+      {
+        id: 'r-2',
+        emoji: '🍎🍎',
+        word: 'DUA',
+        targetLabel: '2',
+        promptSpeech: 'Hitung apelnya! Satu, dua! Terbang ke angka... dua!',
+        successSpeech: 'Keren! Itu angka dua!',
+        retryPromptSpeech: 'Ayo cari planet angka dua!',
+        options: makeOptions(
+          { label: '2', spoken: 'angka dua', color: '#FFCA3A' },
+          'angka dua',
+          [{ label: '3', spoken: 'angka tiga', color: '#9B5DE5' }],
+          2,
+        ),
+      },
+      {
+        id: 'r-3',
+        emoji: '🎈🎈🎈',
+        word: 'TIGA',
+        targetLabel: '3',
+        promptSpeech: 'Ayo hitung balonnya! Satu, dua, tiga! Terbang ke angka... tiga!',
+        successSpeech: 'Pintar sekali! Itu angka tiga!',
+        retryPromptSpeech: 'Ayo cari planet angka tiga!',
+        options: makeOptions(
+          { label: '3', spoken: 'angka tiga', color: '#8AC926' },
+          'angka tiga',
+          [
+            { label: '1', spoken: 'angka satu', color: '#FF595E' },
+            { label: '4', spoken: 'angka empat', color: '#1982C4' },
+          ],
+          3,
+        ),
+      },
+      {
+        id: 'r-4',
+        emoji: '🐟🐟🐟🐟',
+        word: 'EMPAT',
+        targetLabel: '4',
+        promptSpeech: 'Ada empat ikan lucu! Satu, dua, tiga, empat! Terbang ke angka... empat!',
+        successSpeech: 'Yeay! Itu angka empat!',
+        retryPromptSpeech: 'Ayo cari planet angka empat!',
+        options: makeOptions(
+          { label: '4', spoken: 'angka empat', color: '#1982C4' },
+          'angka empat',
+          [
+            { label: '2', spoken: 'angka dua', color: '#FF924C' },
+            { label: '5', spoken: 'angka lima', color: '#9B5DE5' },
+          ],
+          4,
+        ),
+      },
+      {
+        id: 'r-5',
+        emoji: '🦋🦋🦋🦋🦋',
+        word: 'LIMA',
+        targetLabel: '5',
+        promptSpeech: 'Hitung kupu-kupunya! Satu, dua, tiga, empat, lima! Cari angka... lima!',
+        successSpeech: 'Mantap! Itu angka lima!',
+        retryPromptSpeech: 'Ayo cari planet angka lima!',
+        options: makeOptions(
+          { label: '5', spoken: 'angka lima', color: '#9B5DE5' },
+          'angka lima',
+          [
+            { label: '3', spoken: 'angka tiga', color: '#8AC926' },
+            { label: '6', spoken: 'angka enam', color: '#FF595E' },
+          ],
+          5,
+        ),
+      },
+      {
+        id: 'r-6',
+        emoji: '🍓🍓🍓🍓🍓🍓',
+        word: 'ENAM',
+        targetLabel: '6',
+        promptSpeech: 'Terakhir! Ada enam stroberi! Ayo terbang ke planet angka... enam!',
+        successSpeech: 'Luar biasa! Itu angka enam! Roket juara!',
+        retryPromptSpeech: 'Ayo cari planet angka enam!',
+        options: makeOptions(
+          { label: '6', spoken: 'angka enam', color: '#FF595E' },
+          'angka enam',
+          [
+            { label: '4', spoken: 'angka empat', color: '#1982C4' },
+            { label: '5', spoken: 'angka lima', color: '#FFCA3A' },
+          ],
+          6,
+        ),
+      },
+    ],
+  },
+  {
+    id: 'pesawat',
+    mode: 'plane',
+    title: 'Pesawat Awan',
+    shortTitle: 'Pesawat',
+    emoji: '✈️',
+    accentColor: '#0EA5E9',
+    skyTop: '#38BDF8',
+    skyBottom: '#E0F2FE',
+    introSpeech: 'Ngeeeng! Ayo terbang naik pesawat! Lewati gerbang warna dan bentuk yang benar di langit!',
+    victorySpeech: 'Wah hebat sekali, Pilot Cilik! Kamu mengenal semua warna dan bentuk di langit!',
+    steps: [
+      {
+        id: 'p-merah',
+        emoji: '🔴',
+        word: 'MERAH',
+        targetLabel: 'MERAH',
+        promptSpeech: 'Ayo arahkan pesawat ke gerbang warna... merah!',
+        successSpeech: 'Ngeeeng! Hebat! Itu warna merah!',
+        retryPromptSpeech: 'Ayo terbang ke gerbang warna merah!',
+        options: makeOptions(
+          { label: 'MERAH', spoken: 'warna merah', color: '#EF4444', badgeEmoji: '🔴' },
+          'warna merah',
+          [{ label: 'BIRU', spoken: 'warna biru', color: '#3B82F6', badgeEmoji: '🔵' }],
+          1,
+        ),
+      },
+      {
+        id: 'p-biru',
+        emoji: '🔵',
+        word: 'BIRU',
+        targetLabel: 'BIRU',
+        promptSpeech: 'Sekarang terbang melewati gerbang warna... biru!',
+        successSpeech: 'Pintar! Itu warna biru seperti langit!',
+        retryPromptSpeech: 'Ayo terbang ke gerbang warna biru!',
+        options: makeOptions(
+          { label: 'BIRU', spoken: 'warna biru', color: '#3B82F6', badgeEmoji: '🔵' },
+          'warna biru',
+          [{ label: 'KUNING', spoken: 'warna kuning', color: '#FACC15', badgeEmoji: '🟡' }],
+          2,
+        ),
+      },
+      {
+        id: 'p-kuning',
+        emoji: '🟡',
+        word: 'KUNING',
+        targetLabel: 'KUNING',
+        promptSpeech: 'Mana ya gerbang warna... kuning? Seperti matahari!',
+        successSpeech: 'Keren! Itu warna kuning!',
+        retryPromptSpeech: 'Ayo terbang ke gerbang warna kuning!',
+        options: makeOptions(
+          { label: 'KUNING', spoken: 'warna kuning', color: '#FACC15', badgeEmoji: '🟡' },
+          'warna kuning',
+          [
+            { label: 'HIJAU', spoken: 'warna hijau', color: '#22C55E', badgeEmoji: '🟢' },
+            { label: 'MERAH', spoken: 'warna merah', color: '#EF4444', badgeEmoji: '🔴' },
+          ],
+          3,
+        ),
+      },
+      {
+        id: 'p-hijau',
+        emoji: '🟢',
+        word: 'HIJAU',
+        targetLabel: 'HIJAU',
+        promptSpeech: 'Ayo belok ke gerbang warna... hijau! Seperti daun!',
+        successSpeech: 'Yeay! Itu warna hijau!',
+        retryPromptSpeech: 'Ayo terbang ke gerbang warna hijau!',
+        options: makeOptions(
+          { label: 'HIJAU', spoken: 'warna hijau', color: '#22C55E', badgeEmoji: '🟢' },
+          'warna hijau',
+          [
+            { label: 'BIRU', spoken: 'warna biru', color: '#3B82F6', badgeEmoji: '🔵' },
+            { label: 'KUNING', spoken: 'warna kuning', color: '#FACC15', badgeEmoji: '🟡' },
+          ],
+          4,
+        ),
+      },
+      {
+        id: 'p-bintang',
+        emoji: '⭐',
+        word: 'BINTANG',
+        targetLabel: 'BINTANG',
+        promptSpeech: 'Sekarang cari gerbang bentuk... bintang!',
+        successSpeech: 'Mantap! Itu bentuk bintang!',
+        retryPromptSpeech: 'Ayo terbang ke bentuk bintang!',
+        options: makeOptions(
+          { label: 'BINTANG', spoken: 'bentuk bintang', color: '#F59E0B', badgeEmoji: '⭐' },
+          'bentuk bintang',
+          [
+            { label: 'BULAT', spoken: 'bentuk bulat', color: '#EC4899', badgeEmoji: '⚪' },
+            { label: 'KOTAK', spoken: 'bentuk kotak', color: '#8B5CF6', badgeEmoji: '🟪' },
+          ],
+          5,
+        ),
+      },
+      {
+        id: 'p-segitiga',
+        emoji: '🔺',
+        word: 'SEGITIGA',
+        targetLabel: 'SEGITIGA',
+        promptSpeech: 'Terakhir, Pilot Cilik! Terbang ke gerbang bentuk... segitiga!',
+        successSpeech: 'Luar biasa! Itu bentuk segitiga! Kamu pilot juara!',
+        retryPromptSpeech: 'Ayo terbang ke bentuk segitiga!',
+        options: makeOptions(
+          { label: 'SEGITIGA', spoken: 'bentuk segitiga', color: '#EF4444', badgeEmoji: '🔺' },
+          'bentuk segitiga',
+          [
+            { label: 'BULAT', spoken: 'bentuk bulat', color: '#06B6D4', badgeEmoji: '⚪' },
+            { label: 'KOTAK', spoken: 'bentuk kotak', color: '#22C55E', badgeEmoji: '🟩' },
+          ],
+          6,
+        ),
       },
     ],
   },

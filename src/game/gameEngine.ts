@@ -9,10 +9,12 @@ import {
   getWrongTileClipId,
 } from '../audio/voiceCatalog';
 import { InputManager } from '../controls/inputManager';
-import type { AvatarConfig, LetterCase, ReadingStep, ReadingWorld } from '../types';
+import type { AvatarConfig, GameMode, LetterCase, ReadingStep, ReadingWorld } from '../types';
 import { BlockyAvatar } from './avatar';
 import { ObbyWorld, type PlatformBox } from './obbyWorld';
 import { ParticleSystem } from './particles';
+import { PlaneMiniGame } from './planeMode';
+import { RocketMiniGame } from './rocketMode';
 
 export interface EngineCallbacks {
   onStepChanged: (stepIndex: number, step: ReadingStep | null, solvedCount: number, totalSteps: number) => void;
@@ -33,7 +35,11 @@ export class RobloxReadingEngine {
   private readonly callbacks: EngineCallbacks;
 
   private obby: ObbyWorld | null = null;
+  private rocketGame: RocketMiniGame | null = null;
+  private planeGame: PlaneMiniGame | null = null;
+  private activeMode: GameMode = 'obby';
   private currentWorld: ReadingWorld | null = null;
+  private avatarConfig: AvatarConfig;
 
   // Physics state
   private readonly velocity = new THREE.Vector3();
@@ -66,6 +72,7 @@ export class RobloxReadingEngine {
     this.sound = sound;
     this.input = input;
     this.callbacks = callbacks;
+    this.avatarConfig = { ...initialAvatar };
 
     // Renderer
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -122,6 +129,7 @@ export class RobloxReadingEngine {
 
   public loadWorld(world: ReadingWorld, letterCase: LetterCase, speakIntro = true): void {
     this.currentWorld = world;
+    this.activeMode = world.mode;
     this.solvedSteps.clear();
     this.worldCompleted = false;
     this.activeCheckpointIndex = 0;
@@ -133,20 +141,57 @@ export class RobloxReadingEngine {
 
     if (this.obby) {
       this.scene.remove(this.obby.group);
+      this.obby = null;
+    }
+    if (this.rocketGame) {
+      this.scene.remove(this.rocketGame.group);
+      this.rocketGame = null;
+    }
+    if (this.planeGame) {
+      this.scene.remove(this.planeGame.group);
+      this.planeGame = null;
     }
 
     this.scene.background = new THREE.Color(world.skyTop);
-    this.scene.fog = new THREE.Fog(world.skyBottom, 36, 102);
+    this.scene.fog =
+      world.mode === 'rocket'
+        ? new THREE.Fog(world.skyBottom, 45, 130)
+        : world.mode === 'plane'
+          ? new THREE.Fog(world.skyBottom, 48, 165)
+          : new THREE.Fog(world.skyBottom, 36, 102);
 
-    this.obby = new ObbyWorld(world, letterCase);
-    this.scene.add(this.obby.group);
+    const isObby = world.mode === 'obby';
+    this.avatar.group.visible = isObby;
+    this.avatar.petGroup.visible = isObby;
 
-    // Place player on Start Spawn Pad facing forward (-Z)
-    this.avatar.group.position.set(0, 0.35, 2.5);
-    this.avatar.group.rotation.y = Math.PI;
-    this.avatar.petGroup.position.set(1.2, 2.4, 2.5);
-    this.velocity.set(0, 0, 0);
-    this.grounded = true;
+    if (world.mode === 'rocket') {
+      this.rocketGame = new RocketMiniGame(world, letterCase, this.sound, this.particles, this.callbacks);
+      this.scene.add(this.rocketGame.group);
+      this.camera.position.set(0.6, 0, 16.2);
+      this.camera.lookAt(0.6, 0, 0);
+    } else if (world.mode === 'plane') {
+      this.planeGame = new PlaneMiniGame(
+        world,
+        letterCase,
+        this.avatarConfig,
+        this.sound,
+        this.particles,
+        this.callbacks,
+      );
+      this.scene.add(this.planeGame.group);
+      this.camera.position.set(0, 6.1, 10.2);
+      this.camera.lookAt(0, 4.0, -14);
+    } else {
+      this.obby = new ObbyWorld(world, letterCase);
+      this.scene.add(this.obby.group);
+
+      // Place player on Start Spawn Pad facing forward (-Z)
+      this.avatar.group.position.set(0, 0.35, 2.5);
+      this.avatar.group.rotation.y = Math.PI;
+      this.avatar.petGroup.position.set(1.2, 2.4, 2.5);
+      this.velocity.set(0, 0, 0);
+      this.grounded = true;
+    }
 
     const firstStep = world.steps[0] ?? null;
     this.callbacks.onStepChanged(0, firstStep, 0, world.steps.length);
@@ -173,13 +218,19 @@ export class RobloxReadingEngine {
   }
 
   public updateAvatarConfig(config: AvatarConfig): void {
+    this.avatarConfig = { ...config };
     this.avatar.updateConfig(config);
     this.avatar.triggerCelebrate();
-    this.particles.spawnSparkles(this.avatar.group.position.clone().add(new THREE.Vector3(0, 1.5, 0)));
+    this.planeGame?.updateAvatarConfig(config);
+    if (this.activeMode === 'obby') {
+      this.particles.spawnSparkles(this.avatar.group.position.clone().add(new THREE.Vector3(0, 1.5, 0)));
+    }
   }
 
   public setLetterCase(letterCase: LetterCase): void {
     this.obby?.refreshLetterCase(letterCase);
+    this.rocketGame?.refreshLetterCase(letterCase);
+    this.planeGame?.refreshLetterCase(letterCase);
   }
 
   public speakCurrentPrompt(): void {
@@ -199,18 +250,43 @@ export class RobloxReadingEngine {
 
   public getActiveStep(): ReadingStep | null {
     if (!this.currentWorld) return null;
-    // Show the earliest unsolved step at or after activeCheckpointIndex
+    if (this.activeMode === 'rocket' && this.rocketGame) {
+      return this.rocketGame.getCurrentStep();
+    }
+    if (this.activeMode === 'plane' && this.planeGame) {
+      return this.planeGame.getCurrentStep();
+    }
     const idx = Math.min(this.activeCheckpointIndex, this.currentWorld.steps.length - 1);
     return this.currentWorld.steps[idx] ?? null;
   }
 
   public triggerDance(): void {
+    if (this.activeMode === 'rocket' && this.rocketGame) {
+      this.rocketGame.triggerCelebrate();
+      this.sound.playDanceJingle();
+      return;
+    }
+    if (this.activeMode === 'plane' && this.planeGame) {
+      this.planeGame.triggerCelebrate();
+      this.sound.playDanceJingle();
+      return;
+    }
     this.avatar.triggerDance();
     this.sound.playDanceJingle();
     this.particles.spawnConfetti(this.avatar.group.position.clone().add(new THREE.Vector3(0, 1.8, 0)), 14);
   }
 
   public respawnAtCheckpoint(): void {
+    if (this.activeMode === 'rocket' && this.rocketGame) {
+      this.rocketGame.resetPosition();
+      this.sound.playBounce();
+      return;
+    }
+    if (this.activeMode === 'plane' && this.planeGame) {
+      this.planeGame.resetPosition();
+      this.sound.playBounce();
+      return;
+    }
     if (!this.obby) return;
     const spawn = this.obby.getCheckpointSpawn(this.activeCheckpointIndex);
     this.avatar.group.position.copy(spawn);
@@ -235,11 +311,17 @@ export class RobloxReadingEngine {
       this.elapsedTime += dt;
 
       if (!this.paused) {
-        this.stepSimulation(dt);
+        if (this.activeMode === 'rocket' && this.rocketGame) {
+          this.rocketGame.update(dt, this.elapsedTime, this.input.sample(), this.camera);
+        } else if (this.activeMode === 'plane' && this.planeGame) {
+          this.planeGame.update(dt, this.elapsedTime, this.input.sample(), this.camera);
+        } else {
+          this.stepSimulation(dt);
+          this.obby?.update(dt, this.elapsedTime);
+          this.updateCamera(dt);
+        }
       }
-      this.obby?.update(dt, this.elapsedTime);
       this.particles.update(dt);
-      this.updateCamera(dt);
       this.renderer.render(this.scene, this.camera);
     };
     this.animFrameId = requestAnimationFrame(tick);

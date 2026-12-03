@@ -5,12 +5,14 @@ import test from 'node:test';
 import { buildVoiceCatalog, normalizeIndonesianTts } from '../src/audio/voiceCatalog.ts';
 import { formatLabel, getWorldById, READING_WORLDS } from '../src/curriculum/readingData.ts';
 
-test('all three Indonesian reading worlds exist with kid-friendly steps', () => {
-  assert.equal(READING_WORLDS.length, 3);
+test('all five Indonesian worlds and vehicle mini-games exist with kid-friendly steps', () => {
+  assert.equal(READING_WORLDS.length, 5);
   assert.deepEqual(
     READING_WORLDS.map((w) => w.id),
-    ['huruf', 'sukukata', 'kata'],
+    ['huruf', 'sukukata', 'kata', 'roket', 'pesawat'],
   );
+  assert.equal(getWorldById('roket').mode, 'rocket');
+  assert.equal(getWorldById('pesawat').mode, 'plane');
 
   for (const world of READING_WORLDS) {
     assert.ok(world.steps.length >= 6, `${world.id} should have at least 6 steps`);

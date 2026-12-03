@@ -273,3 +273,73 @@ export function createAvatarFaceTexture(skinColor: string): THREE.CanvasTexture 
   texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
 }
+
+/**
+ * Generates a high-contrast glowing gate/planet badge for Rocket (numbers) and Airplane (colors/shapes).
+ */
+export function createGateBadgeTexture(
+  label: string,
+  bgColor: string,
+  badgeEmoji?: string,
+  state: 'idle' | 'correct' | 'wrong' = 'idle',
+): THREE.CanvasTexture {
+  const size = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+
+  const frameColor = state === 'correct' ? '#22C55E' : state === 'wrong' ? '#94A3B8' : bgColor;
+
+  ctx.fillStyle = frameColor;
+  ctx.fillRect(0, 0, size, size);
+
+  // Corner studs
+  const studPos = [40, size - 40];
+  for (const sx of studPos) {
+    for (const sy of studPos) {
+      ctx.beginPath();
+      ctx.arc(sx, sy, 18, 0, Math.PI * 2);
+      ctx.fillStyle = shadeColor(frameColor, 18);
+      ctx.fill();
+    }
+  }
+
+  // White inner card
+  const pad = 44;
+  ctx.fillStyle = state === 'correct' ? '#ECFDF5' : '#FFFFFF';
+  ctx.beginPath();
+  ctx.roundRect(pad, pad, size - pad * 2, size - pad * 2, 48);
+  ctx.fill();
+
+  ctx.strokeStyle = shadeColor(frameColor, -14);
+  ctx.lineWidth = 10;
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  if (badgeEmoji) {
+    // Emoji on top + bold readable word below (great for Airplane colors & shapes!)
+    ctx.font = '155px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+    ctx.fillText(badgeEmoji, size / 2, size * 0.38);
+
+    const fontSize = label.length <= 5 ? 88 : label.length <= 7 ? 74 : 64;
+    ctx.font = `900 ${fontSize}px "Fredoka", "Nunito", "Segoe UI", sans-serif`;
+    ctx.fillStyle = state === 'correct' ? '#15803D' : '#1E293B';
+    ctx.fillText(label, size / 2, size * 0.74);
+  } else {
+    // Huge bold number/symbol (great for Rocket numbers 1..6!)
+    const fontSize = label.length === 1 ? 280 : label.length === 2 ? 210 : 120;
+    ctx.font = `900 ${fontSize}px "Fredoka", "Nunito", "Segoe UI", sans-serif`;
+    ctx.fillStyle = 'rgba(0,0,0,0.12)';
+    ctx.fillText(label, size / 2 + 6, size / 2 + 12);
+    ctx.fillStyle = state === 'correct' ? '#15803D' : state === 'wrong' ? '#64748B' : '#0F172A';
+    ctx.fillText(label, size / 2, size / 2 + 4);
+  }
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
+}

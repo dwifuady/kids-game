@@ -1,9 +1,10 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { access, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 import { buildVoiceCatalog } from '../src/audio/voiceCatalog.ts';
 
 const OUT_DIR = path.resolve(process.cwd(), 'public', 'audio', 'voice');
+const FORCE_REGENERATE = process.argv.includes('--force');
 
 // Optional ElevenLabs override if user sets ELEVENLABS_API_KEY
 const ELEVENLABS_KEY = process.env.ELEVENLABS_API_KEY?.trim();
@@ -75,9 +76,22 @@ async function main(): Promise<void> {
   }
 
   let totalBytes = 0;
+  let generatedCount = 0;
+  let skippedCount = 0;
+
   for (let i = 0; i < clips.length; i++) {
     const clip = clips[i];
     const outPath = path.join(OUT_DIR, `${clip.id}.mp3`);
+
+    if (!FORCE_REGENERATE) {
+      try {
+        await access(outPath);
+        skippedCount++;
+        continue;
+      } catch {
+        // File does not exist yet; generate it below
+      }
+    }
 
     let buf: Buffer;
     if (ELEVENLABS_KEY) {
@@ -92,11 +106,14 @@ async function main(): Promise<void> {
 
     await writeFile(outPath, buf);
     totalBytes += buf.length;
+    generatedCount++;
     console.log(`[${i + 1}/${clips.length}] ${clip.id}.mp3 (${(buf.length / 1024).toFixed(1)} KB) — "${clip.text}"`);
   }
 
   tts?.close();
-  console.log(`Done! Generated ${clips.length} clips (${(totalBytes / 1024).toFixed(1)} KB total) in ${OUT_DIR}`);
+  console.log(
+    `Done! Generated ${generatedCount} new clips (${(totalBytes / 1024).toFixed(1)} KB), skipped ${skippedCount} existing clips in ${OUT_DIR}`,
+  );
 }
 
 main().catch((err) => {

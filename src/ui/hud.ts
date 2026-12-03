@@ -1,5 +1,5 @@
 import { formatLabel, READING_WORLDS } from '../curriculum/readingData';
-import type { AvatarConfig, HatStyle, LetterCase, ReadingStep, ReadingWorld, WorldId } from '../types';
+import type { AvatarConfig, GameMode, HatStyle, LetterCase, ReadingStep, ReadingWorld, WorldId } from '../types';
 
 export interface HudCallbacks {
   onStartWorld: (worldId: WorldId) => void;
@@ -47,6 +47,10 @@ export class GameHud {
   public joystickZoneEl!: HTMLElement;
   public joystickKnobEl!: HTMLElement;
   public jumpBtnEl!: HTMLElement;
+  private danceBtnEl!: HTMLButtonElement;
+  private jumpIconEl!: HTMLElement;
+  private jumpLabelEl!: HTMLElement;
+  private controlsHintEl!: HTMLElement;
 
   private selectedWorldId: WorldId = 'huruf';
   private completedWorlds = new Set<WorldId>();
@@ -112,13 +116,13 @@ export class GameHud {
           <div id="joystick-knob" class="joystick-knob"></div>
         </div>
 
-        <div class="controls-hint">WASD / Panah: Jalan • Spasi: Lompat • E: Joget</div>
+        <div id="controls-hint" class="controls-hint">WASD / Panah: Jalan • Spasi: Lompat • E: Joget</div>
 
         <div class="action-pad">
           <button id="btn-dance" class="rblx-btn rblx-btn-yellow btn-dance" type="button" title="Joget!">🕺</button>
           <button id="btn-jump" class="rblx-btn rblx-btn-green btn-jump" type="button">
-            <span class="jump-icon">⬆️</span>
-            <span>LOMPAT</span>
+            <span id="jump-icon" class="jump-icon">⬆️</span>
+            <span id="jump-label">LOMPAT</span>
           </button>
         </div>
       </div>
@@ -214,6 +218,10 @@ export class GameHud {
     this.joystickZoneEl = this.root.querySelector('#joystick-zone')!;
     this.joystickKnobEl = this.root.querySelector('#joystick-knob')!;
     this.jumpBtnEl = this.root.querySelector('#btn-jump')!;
+    this.danceBtnEl = this.root.querySelector('#btn-dance')!;
+    this.jumpIconEl = this.root.querySelector('#jump-icon')!;
+    this.jumpLabelEl = this.root.querySelector('#jump-label')!;
+    this.controlsHintEl = this.root.querySelector('#controls-hint')!;
 
     this.wireEvents();
     this.updateFullscreenIcon();
@@ -334,7 +342,9 @@ export class GameHud {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = `world-card ${w.id === this.selectedWorldId ? 'selected' : ''}`;
-        const doneMark = this.completedWorlds.has(w.id) ? '🏆 Selesai!' : `${w.steps.length} Tantangan`;
+        const modeTag =
+          w.mode === 'rocket' ? '🚀 Side-Scroll' : w.mode === 'plane' ? '✈️ Terbang 3D' : '🧱 Obby';
+        const doneMark = this.completedWorlds.has(w.id) ? '🏆 Selesai!' : modeTag;
         btn.innerHTML = `
           <span class="wc-emoji">${w.emoji}</span>
           <span class="wc-title">${w.title}</span>
@@ -398,6 +408,28 @@ export class GameHud {
     this.starCountEl.textContent = String(stars);
   }
 
+  public setGameMode(mode: GameMode): void {
+    if (mode === 'rocket') {
+      this.jumpIconEl.textContent = '🔥';
+      this.jumpLabelEl.textContent = 'TURBO';
+      this.danceBtnEl.textContent = '🌀';
+      this.danceBtnEl.title = 'Putar Roket!';
+      this.controlsHintEl.textContent = 'W/S atau Panah Atas-Bawah: Naik-Turun • Spasi: Turbo';
+    } else if (mode === 'plane') {
+      this.jumpIconEl.textContent = '💨';
+      this.jumpLabelEl.textContent = 'NGEBUT';
+      this.danceBtnEl.textContent = '🌀';
+      this.danceBtnEl.title = 'Akrobat Pesawat!';
+      this.controlsHintEl.textContent = 'WASD / Panah: Belok & Naik-Turun • Spasi: Ngebut';
+    } else {
+      this.jumpIconEl.textContent = '⬆️';
+      this.jumpLabelEl.textContent = 'LOMPAT';
+      this.danceBtnEl.textContent = '🕺';
+      this.danceBtnEl.title = 'Joget!';
+      this.controlsHintEl.textContent = 'WASD / Panah: Jalan • Spasi: Lompat • E: Joget';
+    }
+  }
+
   public setSoundEnabled(enabled: boolean): void {
     this.soundBtnEl.textContent = enabled ? '🔊' : '🔇';
   }
@@ -434,6 +466,8 @@ export class GameHud {
 
   private renderMissionStep(step: ReadingStep): void {
     this.missionEmojiEl.textContent = step.emoji;
+    const emojiLen = Array.from(step.emoji).length;
+    this.missionEmojiEl.className = emojiLen >= 3 ? 'mission-emoji mission-emoji-multi' : 'mission-emoji';
     this.missionTargetEl.innerHTML = '';
 
     if (step.wordParts && step.activePartIndex !== undefined) {

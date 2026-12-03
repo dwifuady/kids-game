@@ -19,6 +19,19 @@ const LETTER_PRONUNCIATION: Record<string, string> = {
   L: 'el',
 };
 
+const DIGIT_PRONUNCIATION: Record<string, string> = {
+  '1': 'satu',
+  '2': 'dua',
+  '3': 'tiga',
+  '4': 'empat',
+  '5': 'lima',
+  '6': 'enam',
+  '7': 'tujuh',
+  '8': 'delapan',
+  '9': 'sembilan',
+  '10': 'sepuluh',
+};
+
 /**
  * Converts ALL-CAPS tokens (e.g. "BI", "BO", "BOLA", "B, A") into natural
  * Indonesian spoken text so neural TTS reads syllables smoothly instead of
@@ -37,7 +50,7 @@ export function normalizeIndonesianTts(raw: string): string {
       const spoken = LETTER_PRONUNCIATION[ch.toUpperCase()] ?? ch.toLowerCase();
       return `${prefix}${spoken}`;
     })
-    // Lowercase multi-letter ALL CAPS words/syllables (BA, BI, BOLA, SAPI, etc.)
+    // Lowercase multi-letter ALL CAPS words/syllables (BA, BI, BOLA, SAPI, MERAH, etc.)
     .replace(/\b[A-Z]{2,}\b/g, (word) => word.toLowerCase())
     // Normalize single standalone A/I/U/E/O/B after ellipsis or exclamation
     .replace(/(^|\s)([AIUEOB])([!?.,]|$)/g, (_, pre: string, ch: string, post: string) => {
@@ -67,7 +80,7 @@ export function getStepRetryClipId(stepId: string): string {
 }
 
 export function getWrongTileClipId(label: string): string {
-  return `wrong_${label.toLowerCase()}`;
+  return `wrong_${label.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`;
 }
 
 export function buildVoiceCatalog(): VoiceClipSpec[] {
@@ -100,25 +113,27 @@ export function buildVoiceCatalog(): VoiceClipSpec[] {
 
       for (const opt of step.options) {
         if (!opt.isCorrect) {
-          const key = opt.label.toLowerCase();
-          if (!wrongLabels.has(key)) {
-            const isSingleLetter = opt.label.length === 1;
-            const spoken = isSingleLetter
-              ? LETTER_PRONUNCIATION[opt.label.toUpperCase()] ?? key
-              : key;
-            wrongLabels.set(
-              key,
-              isSingleLetter ? `Ups, itu huruf ${spoken}.` : `Ups, itu balok ${spoken}.`,
-            );
+          const clipId = getWrongTileClipId(opt.label);
+          if (!wrongLabels.has(clipId)) {
+            if (DIGIT_PRONUNCIATION[opt.label]) {
+              wrongLabels.set(clipId, `Ups, itu angka ${DIGIT_PRONUNCIATION[opt.label]}.`);
+            } else if (opt.label.length === 1) {
+              const spoken = LETTER_PRONUNCIATION[opt.label.toUpperCase()] ?? opt.label.toLowerCase();
+              wrongLabels.set(clipId, `Ups, itu huruf ${spoken}.`);
+            } else if (world.mode === 'plane') {
+              wrongLabels.set(clipId, `Ups, itu ${opt.spoken.toLowerCase()}.`);
+            } else {
+              wrongLabels.set(clipId, `Ups, itu balok ${opt.label.toLowerCase()}.`);
+            }
           }
         }
       }
     }
   }
 
-  for (const [labelKey, spokenText] of wrongLabels.entries()) {
+  for (const [clipId, spokenText] of wrongLabels.entries()) {
     clips.push({
-      id: getWrongTileClipId(labelKey),
+      id: clipId,
       text: spokenText,
     });
   }
